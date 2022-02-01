@@ -1,0 +1,90 @@
+@namespace nourish.Pages.Tris
+@page "/Tris"
+@using SDL2
+@using nourish.tris
+@using ElectronNET.API
+@using System.ComponentModel
+@using nourish.Shared.Tris
+@inject IJSRuntime JsRuntime
+
+
+<div id="stage-container"></div>
+<TrisControls />
+
+
+@code {
+
+    private void Move(SDL.SDL_GameControllerButton btn)
+    {
+        var games = Global.Instance.TrisGames;
+        if (games.Count < 1) return;
+        var gam = games[^1].Game;
+    // ReSharper disable once SwitchStatementMissingSomeEnumCasesNoDefault
+        switch (btn)
+        {
+            case SDL.SDL_GameControllerButton.SDL_CONTROLLER_BUTTON_DPAD_LEFT:
+                gam.Move(Tetris.DegreesOfFreedom.Left);
+                break;
+            case SDL.SDL_GameControllerButton.SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
+                gam.Move(Tetris.DegreesOfFreedom.Right);
+                break;
+            case SDL.SDL_GameControllerButton.SDL_CONTROLLER_BUTTON_DPAD_DOWN:
+                gam.Move(Tetris.DegreesOfFreedom.Down);
+                break;
+            case SDL.SDL_GameControllerButton.SDL_CONTROLLER_BUTTON_DPAD_UP:
+                gam.Move(Tetris.DegreesOfFreedom.Spin);
+                break;
+            case SDL.SDL_GameControllerButton.SDL_CONTROLLER_BUTTON_A:
+                gam.Move(Tetris.DegreesOfFreedom.Spin);
+                break;
+            case SDL.SDL_GameControllerButton.SDL_CONTROLLER_BUTTON_B:
+                gam.Move(Tetris.DegreesOfFreedom.Hold);
+                break;
+            case SDL.SDL_GameControllerButton.SDL_CONTROLLER_BUTTON_X:
+                gam.Move(Tetris.DegreesOfFreedom.Blast);
+                break;
+            case SDL.SDL_GameControllerButton.SDL_CONTROLLER_BUTTON_START:
+                gam.TogglePause();
+                break;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            if (Global.Instance.TrisGames.Count == 0)
+            {
+                var tt = new TrisTournament
+                {
+                    Game = new GameOfTris(),
+                    Type = TrisTournament.GameType.SinglePlayer
+                };
+                Global.Instance.TrisGames.Add(tt);
+                tt.Game.OnDrawBlock += async (x, y, color, type) =>
+                {
+                    await JsRuntime.InvokeAsync<object>("DrawBlock", new object[] {x, y, color, type});
+                };
+            }
+            var gam = Global.Instance.TrisGames[^1].Game;
+            Global.Instance.JoyConMgr.OnJoyConEvent += joyConEvt =>
+            {
+                if (joyConEvt.ConButton == null ||
+                    joyConEvt.ConButton.Type == SDL.SDL_EventType.SDL_CONTROLLERBUTTONUP) return;
+                Move(joyConEvt.ConButton.Button);
+            };
+            await JsRuntime.InvokeAsync<object>("tris_start");
+            Electron.IpcMain.On("tris-btn", objBtn =>
+            {
+    // var mainWindow = Electron.WindowManager.BrowserWindows.First();
+    // Electron.IpcMain.Send(mainWindow, "asynchronous-reply", "pong");
+
+                if (Enum.TryParse((string) objBtn, false, out SDL.SDL_GameControllerButton btn))
+                {
+                    Move(btn);
+                }
+            });
+        }
+    }
+
+}

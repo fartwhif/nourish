@@ -1,0 +1,6 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Publish nourish to folder" type="DotNetFolderPublish" factoryName="Publish to folder">
+    <riderPublish runtime="osx-x64" target_folder="$PROJECT_DIR$/pub" target_framework="net5.0" uuid_high="-5294287469731623253" uuid_low="-6559716130440160494" />
+    <method v="2" />
+  </configuration>
+</component>
